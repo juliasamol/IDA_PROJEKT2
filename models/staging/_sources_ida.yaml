@@ -1,0 +1,19 @@
+sources:
+  - name: shop
+    database: ida-projekt2-513811
+    schema: shop
+    tables:
+      - name: regions
+        identifier: regions
+      - name: categories
+        identifier: categories
+      - name: stores
+        identifier: stores
+      - name: products
+        identifier: products
+      - name: customers
+        identifier: customers
+      - name: orders
+        identifier: orders
+      - name: order_items
+        identifier: order_items
