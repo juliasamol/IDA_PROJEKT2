@@ -1,0 +1,121 @@
+version: 2
+
+models:
+
+  # ------------------------------------------------------------------
+  # SCD typu 1 – aktualna wersja każdego klienta
+  # ------------------------------------------------------------------
+  - name: trf_customers_scd1
+    description: "Klienci – ostatnia wersja każdego rekordu (SCD typu 1), deduplikacja warstwy landing."
+    columns:
+      - name: customer_id
+        description: "Klucz biznesowy klienta – w SCD 1 występuje dokładnie raz."
+        data_tests:
+          - unique
+          - not_null
+      - name: first_name
+        description: "Imię klienta."
+      - name: last_name
+        description: "Nazwisko klienta."
+      - name: email
+        description: "Adres e-mail klienta, unikalny w bazie źródłowej."
+        data_tests:
+          - unique
+          - not_null
+      - name: city
+        description: "Miasto zamieszkania klienta."
+      - name: region_id
+        description: "Klucz obcy do tabeli regionów."
+        data_tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: source('shop', 'regions')
+                field: region_id
+      - name: loyalty_tier
+        description: "Poziom programu lojalnościowego."
+        data_tests:
+          - not_null
+          - accepted_values:
+              arguments:
+                values: ['BASIC', 'SILVER', 'GOLD']
+      - name: created_at
+        description: "Data utworzenia rekordu w bazie źródłowej."
+      - name: updated_at
+        description: "Data i godzina ostatniej modyfikacji rekordu."
+        data_tests:
+          - not_null
+      - name: _loaded_at
+        description: "Moment załadowania rekordu do warstwy landing."
+      - name: _load_mode
+        description: "Tryb ładowania (full_refresh / incremental)."
+
+  # ------------------------------------------------------------------
+  # SCD typu 2 – historia zmian klientów
+  # ------------------------------------------------------------------
+  - name: trf_customers_scd2
+    description: "Klienci – historia zmian (SCD typu 2), jedna wersja rekordu na dzień."
+    columns:
+      - name: customer_sk
+        description: "Klucz zastępczy (surrogate key) wersji rekordu: md5(customer_id | reference_date)."
+        data_tests:
+          - unique
+          - not_null
+      - name: customer_id
+        description: "Klucz biznesowy klienta – powtarza się w kolejnych wersjach."
+        data_tests:
+          - unique
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('trf_customers_scd1')
+                field: customer_id
+      - name: first_name
+        description: "Imię klienta."
+      - name: last_name
+        description: "Nazwisko klienta."
+      - name: email
+        description: "Adres e-mail klienta."
+      - name: city
+        description: "Miasto zamieszkania klienta."
+      - name: region_id
+        description: "Klucz obcy do tabeli regionów."
+      - name: loyalty_tier
+        description: "Poziom programu lojalnościowego w danej wersji."
+        data_tests:
+          - accepted_values:
+              arguments:
+                values: ['BASIC', 'SILVER', 'GOLD']
+      - name: valid_from
+        description: "Data początku obowiązywania wersji."
+        data_tests:
+          - not_null
+      - name: valid_to
+        description: "Data końca obowiązywania wersji (NULL dla wersji aktualnej)."
+      - name: is_active
+        description: "Flaga wersji aktualnej (true, gdy valid_to jest puste)."
+        data_tests:
+          - not_null
+
+  # ------------------------------------------------------------------
+  # SCD typu 2 user-friendly – stan klienta w każdym dniu
+  # ------------------------------------------------------------------
+  - name: trf_customers_scd2_uf
+    description: "Klienci – SCD typu 2 rozszerzone o zakres dat: jeden wiersz na klienta na każdy dzień."
+    columns:
+      - name: customer_id
+        description: "Klucz biznesowy klienta."
+        data_tests:
+          - not_null
+      - name: loyalty_tier
+        description: "Poziom programu lojalnościowego obowiązujący w danym dniu."
+      - name: valid_from
+        description: "Data początku obowiązywania wersji."
+      - name: valid_to
+        description: "Data końca obowiązywania wersji (NULL dla wersji aktualnej)."
+      - name: is_active
+        description: "Flaga wersji aktualnej."
+      - name: reference_date
+        description: "Dzień, którego dotyczy wiersz."
+        data_tests:
+          - not_null
